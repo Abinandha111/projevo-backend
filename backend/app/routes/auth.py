@@ -328,3 +328,86 @@ def profile(user=Depends(get_current_user)):
         status_code=401,
         detail="User account not found"
     )
+
+
+@router.delete("/delete-account")
+def delete_account(current_user=Depends(get_current_user)):
+    user_id = current_user["user_id"]
+
+    db_user = database["users"].find_one({"id": user_id})
+    if not db_user:
+        raise HTTPException(
+            status_code=404,
+            detail="User account not found"
+        )
+
+    # 1. Find projects where this user is the LEADER (created by user or leader role)
+    leader_memberships = list(database["project_members"].find({
+        "user_id": user_id,
+        "role": "leader"
+    }))
+    leader_project_ids = [m["project_id"] for m in leader_memberships]
+
+    # Also check projects table where user_id matches (owner)
+    owned_projects = list(database["projects"].find({"user_id": user_id}))
+    for op in owned_projects:
+        if op["id"] not in leader_project_ids:
+            leader_project_ids.append(op["id"])
+
+    # 2. For each project where user is the leader, delete the project and all its cascade resources
+    upload_attachments_dir = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "uploads",
+        "attachments"
+    )
+
+    for pid in leader_project_ids:
+        # Delete attachment files from disk
+        attachments = list(database["task_attachments"].find({"project_id": pid}))
+        for att in attachments:
+            file_path = att.get("file_path")
+            if file_path and os.path.exists(file_path):
+                try:
+                    os.remove(file_path)
+                except OSError:
+                    pass
+
+        database["task_attachments"].delete_many({"project_id": pid})
+        database["task_comments"].delete_many({"project_id": pid})
+        database["notifications"].delete_many({"project_id": pid})
+        database["tasks"].delete_many({"project_id": pid})
+        database["project_members"].delete_many({"project_id": pid})
+        database["activities"].delete_many({"project_id": pid})
+        database["projects"].delete_one({"id": pid})
+
+    # 3. For shared projects where user is just a member (not a leader of that project):
+    # - Remove user's membership
+    database["project_members"].delete_many({"user_id": user_id})
+
+    # - Unassign user from any tasks in remaining projects
+    database["tasks"].update_many(
+        {"assigned_to": user_id},
+        {"$set": {"assigned_to": None}}
+    )
+
+    # - If user uploaded any task attachments in other projects, delete attachment files and records
+    user_attachments = list(database["task_attachments"].find({"user_id": user_id}))
+    for att in user_attachments:
+        file_path = att.get("file_path")
+        if file_path and os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except OSError:
+                pass
+    database["task_attachments"].delete_many({"user_id": user_id})
+
+    # 4. Delete user's notifications and password reset OTPs
+    database["notifications"].delete_many({"user_id": user_id})
+    database["password_reset_otps"].delete_many({"email": db_user["email"]})
+
+    # 5. Delete the user document permanently
+    database["users"].delete_one({"id": user_id})
+
+    return {
+        "message": "Account and associated data deleted successfully"
+    }

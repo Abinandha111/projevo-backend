@@ -25,7 +25,6 @@ def get_recent_activities(current_user=Depends(get_current_user)):
         database["activities"]
         .find({"project_id": {"$in": project_ids}})
         .sort([("id", -1)])
-        .limit(10)
     )
 
     return {
