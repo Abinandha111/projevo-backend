@@ -458,7 +458,16 @@ const barData = selectedProjectId
   </div>
 ) : (
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "14px",
+              maxHeight: "360px",
+              overflowY: "auto",
+              paddingRight: "6px"
+            }}
+          >
             {activities.map((activity) => (
               <div
                 key={activity.id}

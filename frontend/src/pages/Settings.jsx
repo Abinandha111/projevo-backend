@@ -14,8 +14,11 @@ import {
   CheckCircle2,
   Lock,
   LogOut,
-  Info
+  Info,
+  Trash2,
+  AlertTriangle
 } from "lucide-react";
+import API from "../services/api";
 
 function Settings() {
   const navigate = useNavigate();
@@ -26,6 +29,28 @@ function Settings() {
   const username = currentUser?.name || "User";
   const userEmail = currentUser?.email || "No email";
   const userId = currentUser?.id || currentUser?.user_id || "—";
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDeleteAccount = async () => {
+    try {
+      setIsDeleting(true);
+      await API.delete("/auth/delete-account");
+      setShowDeleteModal(false);
+      logout();
+      showToast("Your account has been deleted permanently.", "info");
+      navigate("/login");
+    } catch (err) {
+      console.error("Failed to delete account:", err);
+      showToast(
+        err.response?.data?.detail || "Failed to delete account. Please try again.",
+        "error"
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -395,15 +420,127 @@ function Settings() {
 
               <button
                 onClick={handleLogout}
-                className="btn btn-danger btn-sm"
+                className="btn btn-secondary btn-sm"
                 style={{ display: "flex", alignItems: "center", gap: "6px" }}
               >
                 <LogOut size={14} /> Log Out
               </button>
             </div>
+
+            {/* Delete Account Option */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "14px 16px",
+                backgroundColor: "var(--bg-surface)",
+                borderRadius: "var(--radius-md)",
+                border: "1px solid var(--border-color)"
+              }}
+            >
+              <div>
+                <div style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--danger-text, #ef4444)" }}>
+                  Delete Account
+                </div>
+                <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                  Permanently delete your account and remove your personal data.
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowDeleteModal(true)}
+                className="btn btn-danger btn-sm"
+                style={{ display: "flex", alignItems: "center", gap: "6px" }}
+              >
+                <Trash2 size={14} /> Delete Account
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Delete Account Confirmation Dialog */}
+      {showDeleteModal && (
+        <div className="modal-overlay" onClick={() => !isDeleting && setShowDeleteModal(false)}>
+          <div
+            className="modal-card"
+            style={{ maxWidth: "460px" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    backgroundColor: "var(--danger-light, #fee2e2)",
+                    color: "var(--danger, #ef4444)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center"
+                  }}
+                >
+                  <AlertTriangle size={18} />
+                </div>
+                <h3 className="modal-title" style={{ fontSize: "16px" }}>
+                  Delete Account Confirmation
+                </h3>
+              </div>
+            </div>
+
+            <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <p style={{ fontSize: "13.5px", color: "var(--text-main)", lineHeight: 1.5, margin: 0 }}>
+                Are you sure you want to permanently delete your account (<strong>{userEmail}</strong>)?
+              </p>
+              <div
+                style={{
+                  padding: "12px",
+                  borderRadius: "var(--radius-md)",
+                  backgroundColor: "var(--danger-light, #fef2f2)",
+                  border: "1px solid var(--danger-border, #fecaca)",
+                  fontSize: "12.5px",
+                  color: "var(--danger-text, #991b1b)",
+                  lineHeight: 1.4
+                }}
+              >
+                <strong>Warning:</strong> This action is irreversible. All projects where you are the leader, your personal tasks, uploaded attachments, and notifications will be permanently removed.
+              </div>
+            </div>
+
+            <div className="modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowDeleteModal(false)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={handleDeleteAccount}
+                disabled={isDeleting}
+                style={{ display: "flex", alignItems: "center", gap: "6px" }}
+              >
+                {isDeleting ? (
+                  <>
+                    <span className="spinner" style={{ width: "12px", height: "12px" }} />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={13} />
+                    Confirm Delete
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 }
