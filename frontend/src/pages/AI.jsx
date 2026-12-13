@@ -438,16 +438,23 @@ function AI() {
               style={{
                 width: "auto",
                 minWidth: "220px",
-                backgroundColor: "rgba(255, 255, 255, 0.95)",
-                color: "var(--text-main)",
+                backgroundColor: "#ffffff",
+                color: "#1e293b",
                 fontWeight: 600,
-                border: "none",
+                border: "1px solid #cbd5e1",
                 borderRadius: "var(--radius-md)"
               }}
             >
-              <option value="">-- Choose Project --</option>
+              <option value="" style={{ backgroundColor: "#ffffff", color: "#1e293b" }}>
+                -- Choose Project --
+              </option>
+
               {projects.map((p) => (
-                <option key={p.id} value={p.id}>
+                <option
+                  key={p.id}
+                  value={p.id}
+                  style={{ backgroundColor: "#ffffff", color: "#1e293b" }}
+                >
                   {p.title} {p.role === "leader" ? "(Leader)" : "(Member)"}
                 </option>
               ))}
