@@ -54,6 +54,7 @@ def send_otp_email(email: str, otp: str):
     )
 
     if response.status_code not in (200, 201, 202):
+        
         raise HTTPException(
             status_code=500,
             detail="Failed to send OTP email"
